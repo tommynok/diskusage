@@ -33,11 +33,21 @@ import java.util.Map;
 import java.util.Set;
 
 public class RootMountPoint extends MountPoint {
-  // private final String fsType;
+  private final String fsType;
 
   RootMountPoint(String root, String fsType) {
     super(root, root, false);
-    // this.fsType = fsType;
+    this.fsType = fsType;
+  }
+
+  // RAM-backed or virtual mounts must never count toward storage totals.
+  private static final Set<String> NON_STORAGE_FS_TYPES = new HashSet<>(Arrays.asList(
+      "tmpfs", "ramfs", "overlay"
+  ));
+
+  @Override
+  public boolean isStorageBacked() {
+    return fsType != null && !NON_STORAGE_FS_TYPES.contains(fsType);
   }
 
   @Override

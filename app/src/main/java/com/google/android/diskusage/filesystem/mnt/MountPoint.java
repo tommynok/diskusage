@@ -67,6 +67,12 @@ public class MountPoint {
     return forceHasApps;
   }
 
+  // False for RAM-backed or virtual mounts (tmpfs/ramfs/overlay) that must not
+  // count toward storage capacity totals. Overridden by RootMountPoint.
+  public boolean isStorageBacked() {
+    return true;
+  }
+
   private static List<MountPoint> mountPoints = new ArrayList<>();
   private static Map<String,MountPoint> mountPointForKey = new HashMap<>();
 

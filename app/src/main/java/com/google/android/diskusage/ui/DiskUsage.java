@@ -89,6 +89,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import splitties.toast.ToastKt;
 
@@ -1217,6 +1218,7 @@ public class DiskUsage extends LoadableActivity {
         long totalBytes = 0;
         long freeBytes = 0;
         long defBlockSize = 4096;
+        HashSet<Long> seenDevices = new HashSet<>();
 
         // 1. /data partition (must use app's internal filesDir because StatFs("/data") is blocked by SELinux on Android 10+)
         try {
@@ -1225,13 +1227,20 @@ public class DiskUsage extends LoadableActivity {
           totalBytes += dataFs.getBlockCountLong() * bs;
           freeBytes += dataFs.getAvailableBlocksLong() * bs;
           if (bs > 0) defBlockSize = bs;
+          // Every bind mount of /data shares this st_dev; skip them all below.
+          seenDevices.add(android.system.Os.stat(context.getFilesDir().getAbsolutePath()).st_dev);
         } catch (Throwable ignored) {}
 
-        // 2. System and other partitions from RootMountPoint
-        for (MountPoint mp : com.google.android.diskusage.filesystem.mnt.RootMountPoint.getRootedMountPoints(context)) {
+        // 2. Each remaining physical filesystem exactly once. Use the real-mount list
+        // (never the "show unfiltered" debug list, which repeats /data across dozens of
+        // bind mounts) and skip RAM/virtual mounts so they don't inflate capacity.
+        for (MountPoint mp : com.google.android.diskusage.filesystem.mnt.RootMountPoint.getRootedMountPoints(context, false)) {
           String root = mp.getRoot();
           if ("/data".equals(root)) continue;
+          if (!mp.isStorageBacked()) continue;
           try {
+            long dev = android.system.Os.stat(root).st_dev;
+            if (!seenDevices.add(dev)) continue;
             StatFsSource s = new StatFsSourceImpl(root);
             long bs = s.getBlockSizeLong();
             totalBytes += s.getBlockCountLong() * bs;

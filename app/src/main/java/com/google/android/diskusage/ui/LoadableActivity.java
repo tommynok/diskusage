@@ -29,6 +29,7 @@ import com.google.android.diskusage.filesystem.entity.FileSystemPackage;
 import com.google.android.diskusage.filesystem.entity.FileSystemSuperRoot;
 import com.google.android.diskusage.ui.DiskUsage.AfterLoad;
 import com.google.android.diskusage.ui.common.ScanProgressDialog;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 import com.google.android.diskusage.utils.Logger;
 import java.io.IOException;
 import java.util.Map;
@@ -182,6 +183,11 @@ public abstract class LoadableActivity extends Activity {
           state.loading.dismiss();
           new AlertDialog.Builder(activity)
           .setTitle(finalError)
+          .setNeutralButton(R.string.button_copy_diagnostics, (dialog, which) -> {
+            DiagnosticsHelper.copyToClipboard(activity);
+            activity.finish();
+          })
+          .setPositiveButton(android.R.string.ok, (dialog, which) -> activity.finish())
           .setOnCancelListener(dialog -> activity.finish())
           .show();
         });

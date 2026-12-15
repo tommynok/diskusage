@@ -81,6 +81,7 @@ import com.google.android.diskusage.filesystem.entity.FileSystemSuperRoot;
 import com.google.android.diskusage.filesystem.entity.FileSystemSystemSpace;
 import com.google.android.diskusage.filesystem.entity.FileSystemSpecial;
 import com.google.android.diskusage.ui.common.ScanProgressDialog;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 import com.google.android.diskusage.utils.Logger;
 
 import org.jetbrains.annotations.Contract;
@@ -980,7 +981,10 @@ public class DiskUsage extends LoadableActivity {
       e.printStackTrace();
     }
     new AlertDialog.Builder(this)
+        .setTitle(R.string.action_about)
         .setView(binding.getRoot())
+        .setNeutralButton(R.string.button_copy_diagnostics, (d, w) -> DiagnosticsHelper.copyToClipboard(this))
+        .setPositiveButton(android.R.string.ok, null)
         .show();
   }
 
@@ -1336,12 +1340,14 @@ public class DiskUsage extends LoadableActivity {
   @Override
   FileSystemSuperRoot scan() throws IOException, InterruptedException {
     final MountPoint mountPoint = MountPoint.getForKey(this, key);
+    final long scanStartMs = android.os.SystemClock.elapsedRealtime();
+    DiagnosticsHelper.recordScanStart(mountPoint.getRoot(), mountPoint.isRootRequired());
     final FileSystemStats stats = new FileSystemStats(mountPoint);
     final boolean isRootFs = "/".equals(mountPoint.getRoot());
     int heap = getMemoryQuota();
 
     FileSystemEntry rootElement;
-    Runnable progressUpdater;
+    Runnable progressUpdater = null;
     try {
       final NativeScanner scanner = new NativeScanner(this, stats.blockSize, stats.busyBlocks, heap);
       this.activeScanner = scanner;
@@ -1350,9 +1356,23 @@ public class DiskUsage extends LoadableActivity {
       rootElement = scanner.scan(mountPoint);
       handler.removeCallbacks(progressUpdater);
       this.activeScanner = null;
-    } catch (RuntimeException e) {
+    } catch (IOException e) {
+      if (progressUpdater != null) handler.removeCallbacks(progressUpdater);
       this.activeScanner = null;
+      DiagnosticsHelper.recordScanError(e.getClass().getSimpleName() + ": " + e.getMessage());
+      throw e;
+    } catch (RuntimeException e) {
+      if (progressUpdater != null) handler.removeCallbacks(progressUpdater);
+      this.activeScanner = null;
+      DiagnosticsHelper.recordScanError(e.getClass().getSimpleName() + ": " + e.getMessage());
+      if (mountPoint.isRootRequired()) {
+        // Never silently fall back to the unprivileged Java scanner for root partitions
+        // (doing so hides /data/data behind scoped storage and labels it "System data").
+        Logger.getLOGGER().e("DiskUsage: Native root scanner failed for " + mountPoint.getRoot(), e);
+        throw new IOException("Root native scan failed: " + e.getMessage(), e);
+      }
       Logger.getLOGGER().e("DiskUsage: Native scanner failed, falling back to Java scanner", e);
+      DiagnosticsHelper.recordScanBackend("java-fallback");
       final Scanner scanner = new Scanner(20, stats.blockSize, stats.busyBlocks, heap);
       progressUpdater = makeProgressUpdater(scanner, stats, isRootFs);
       handler.post(progressUpdater);
@@ -1387,6 +1407,14 @@ public class DiskUsage extends LoadableActivity {
     }
 
     long systemBlocks = stats.totalBlocks - stats.freeBlocks - visibleBlocks;
+    long scanDurationMs = android.os.SystemClock.elapsedRealtime() - scanStartMs;
+    DiagnosticsHelper.recordScanFinished(
+        scanDurationMs,
+        "total=" + DiagnosticsHelper.formatBytes(stats.totalBlocks * stats.blockSize)
+            + ", free=" + DiagnosticsHelper.formatBytes(stats.freeBlocks * stats.blockSize)
+            + ", visible=" + DiagnosticsHelper.formatBytes(visibleBlocks * stats.blockSize)
+            + ", sys=" + DiagnosticsHelper.formatBytes(Math.max(0, systemBlocks) * stats.blockSize)
+    );
     Collections.sort(entries, FileSystemEntry.COMPARE);
     if (systemBlocks > 0) {
       entries.add(new FileSystemSystemSpace(getString(R.string.graph_system_data), systemBlocks * stats.blockSize, stats.blockSize));

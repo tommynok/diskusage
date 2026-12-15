@@ -174,4 +174,6 @@
     <string name="tip_storage_title">External Storage</string>
     <string name="tip_storage_desc">Full deletion support on SD cards and USB OTG with root partition protection.</string>
     <string name="button_got_it">Got it</string>
+    <string name="button_copy_diagnostics">Copy diagnostics</string>
+    <string name="diagnostics_copied">Diagnostics copied to clipboard</string>
 </resources>

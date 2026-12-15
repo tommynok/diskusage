@@ -23,13 +23,18 @@ object DeviceHelper {
         isRootedCache = null
     }
 
+    private val SU_CANDIDATES = arrayOf(
+        "su", "/system/bin/su", "/system/xbin/su",
+        "/sbin/su", "/debug_ramdisk/su", "/su/bin/su"
+    )
+
     /**
      * Executes 'su -c id' allowing full time for the user to respond to root manager prompts
      * (KernelSU, APatch, SukiSU, Magisk, SuperSU, LOS su, etc.).
      */
     @JvmStatic
     fun requestRoot(): Boolean {
-        for (cmd in arrayOf("su", "/system/bin/su", "/system/xbin/su")) {
+        for (cmd in SU_CANDIDATES) {
             var p: Process? = null
             try {
                 p = Runtime.getRuntime().exec(arrayOf(cmd, "-c", "id"))
@@ -56,7 +61,7 @@ object DeviceHelper {
      */
     @JvmStatic
     fun requestRootFastProbe(): Boolean {
-        for (cmd in arrayOf("su", "/system/bin/su", "/system/xbin/su")) {
+        for (cmd in SU_CANDIDATES) {
             var p: Process? = null
             try {
                 p = Runtime.getRuntime().exec(arrayOf(cmd, "-c", "id"))

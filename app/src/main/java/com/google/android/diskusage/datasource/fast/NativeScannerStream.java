@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.google.android.diskusage.porter.PorterClient;
 import com.google.android.diskusage.utils.AppHelper;
 import com.google.android.diskusage.utils.DeviceHelper;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 import com.google.android.diskusage.utils.Logger;
 import org.jetbrains.annotations.Contract;
 
@@ -14,12 +15,14 @@ public class NativeScannerStream extends InputStream {
 
   private final InputStream is;
   private final Process process;
+  private final String backend;
   private final ByteArrayOutputStream stderrBuffer = new ByteArrayOutputStream();
   private final Thread stderrThread;
 
-  public NativeScannerStream(InputStream is, Process process) {
+  public NativeScannerStream(InputStream is, Process process, String backend) {
     this.is = is;
     this.process = process;
+    this.backend = backend != null ? backend : "unknown";
 
     // F9 fix: Buffer stderr asynchronously in background daemon thread
     this.stderrThread = new Thread(() -> {
@@ -56,6 +59,10 @@ public class NativeScannerStream extends InputStream {
   public int read(byte[] buffer, int byteOffset, int byteCount)
       throws IOException {
     return is.read(buffer, byteOffset, byteCount);
+  }
+
+  public String getBackend() {
+    return backend;
   }
 
   public String getErrorOutput() {
@@ -110,6 +117,8 @@ public class NativeScannerStream extends InputStream {
       boolean useDirectSu = rootRequired || DeviceHelper.isDeviceRooted();
       boolean usePorter = DeviceHelper.isPorterGranted();
       boolean useShizuku = DeviceHelper.isShizukuGranted();
+      String backend = "direct";
+      String suFailReason = null;
 
       // Fallback cascade: direct su -> Porter -> Shizuku
       if (useDirectSu) {
@@ -121,14 +130,19 @@ public class NativeScannerStream extends InputStream {
             int exit = process.exitValue();
             if (exit != 0) {
               Logger.getLOGGER().w("NativeScannerStream: su exited immediately with code %d, falling back", exit);
+              suFailReason = "su exit=" + exit;
               process.destroy();
               process = null;
+            } else {
+              backend = "su";
             }
           } catch (IllegalThreadStateException stillRunning) {
             // Process is alive and streaming
+            backend = "su";
           }
         } catch (IOException e) {
           Logger.getLOGGER().e("NativeScannerStream: direct su failed: %s", e.getMessage());
+          suFailReason = "su err";
           process = null;
         }
       }
@@ -136,6 +150,8 @@ public class NativeScannerStream extends InputStream {
       if (process == null && usePorter) {
         try {
           process = PorterClient.runScannerProcess(binaryPath, root);
+          backend = "porter (uid=" + DeviceHelper.getPorterUid()
+              + (suFailReason != null ? "; " + suFailReason : "") + ")";
         } catch (IOException e) {
           Logger.getLOGGER().e("NativeScannerStream: Porter execution failed: %s", e.getMessage());
           process = null;
@@ -145,6 +161,8 @@ public class NativeScannerStream extends InputStream {
       if (process == null && useShizuku) {
         try {
           process = runWithShizuku(binaryPath, root);
+          backend = "shizuku (uid=" + DeviceHelper.getShizukuUid()
+              + (suFailReason != null ? "; " + suFailReason : "") + ")";
         } catch (IOException e) {
           Logger.getLOGGER().e("NativeScannerStream: Shizuku execution failed: %s", e.getMessage());
           process = null;
@@ -152,16 +170,19 @@ public class NativeScannerStream extends InputStream {
       }
 
       if (process == null) {
-        if (process == null && rootRequired) {
-          throw new IOException("Failed to obtain elevated process (su, Porter or Shizuku) to scan " + root);
+        if (rootRequired) {
+          String msg = "Failed to obtain elevated process (su, Porter or Shizuku) to scan " + root
+              + (suFailReason != null ? " [" + suFailReason + "]" : "");
+          DiagnosticsHelper.recordScanError(msg);
+          throw new IOException(msg);
         }
-        if (process == null) {
-          process = Runtime.getRuntime().exec(new String[] { binaryPath, root });
-        }
+        process = Runtime.getRuntime().exec(new String[] { binaryPath, root });
+        backend = "direct" + (suFailReason != null ? " (" + suFailReason + ")" : "");
       }
 
+      DiagnosticsHelper.recordScanBackend(backend);
       InputStream is = process.getInputStream();
-      return new NativeScannerStream(is, process);
+      return new NativeScannerStream(is, process, backend);
     }
 
     private static Process runWithShizuku(String binaryPath, String root) throws IOException {
@@ -182,7 +203,7 @@ public class NativeScannerStream extends InputStream {
     private static Process runWithSu(String binaryPath, String root) throws IOException {
       String cmd = PorterClient.escapeShellArg(binaryPath) + " " + PorterClient.escapeShellArg(root);
       IOException lastException = null;
-      for (String su : new String[] { "su", "/system/bin/su", "/system/xbin/su" }) {
+      for (String su : new String[] { "su", "/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su", "/su/bin/su" }) {
         try {
           Logger.getLOGGER().d("NativeScannerStream: executing via %s: %s", su, cmd);
           return Runtime.getRuntime().exec(new String[] { su, "-c", cmd });

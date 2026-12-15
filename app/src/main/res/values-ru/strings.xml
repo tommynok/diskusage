@@ -174,4 +174,6 @@
     <string name="tip_storage_title">Внешние накопители</string>
     <string name="tip_storage_desc">Поддержка очистки SD-карт и USB OTG с надёжной защитой системных root-разделов.</string>
     <string name="button_got_it">Понятно</string>
+    <string name="button_copy_diagnostics">Скопировать диагностику</string>
+    <string name="diagnostics_copied">Диагностика скопирована в буфер обмена</string>
 </resources>

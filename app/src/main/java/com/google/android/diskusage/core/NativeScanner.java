@@ -29,6 +29,7 @@ import com.google.android.diskusage.filesystem.entity.FileSystemEntrySmall;
 import com.google.android.diskusage.filesystem.entity.FileSystemFile;
 import com.google.android.diskusage.filesystem.mnt.MountPoint;
 import com.google.android.diskusage.ui.DiskUsage.ProgressGenerator;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 import com.google.android.diskusage.utils.Logger;
 import java.io.IOException;
 import java.io.InputStream;
@@ -112,6 +113,7 @@ public class NativeScanner implements ProgressGenerator {
       String errorMsg = "";
       if (is instanceof NativeScannerStream) {
         errorMsg = ((NativeScannerStream) is).getErrorOutput();
+        DiagnosticsHelper.recordScanStderr(errorMsg);
       }
       throw new RuntimeException("Error: no more data" + (errorMsg.isEmpty() ? "" : ", stderr: " + errorMsg));
     }
@@ -231,6 +233,9 @@ public class NativeScanner implements ProgressGenerator {
     Logger.getLOGGER().d("allocated " + (extraHeap + createdNodeSize) + " B total");
     if (offset != allocated) throw new RuntimeException("Error: extra data, " + (allocated - offset) + " bytes");
     is.close();
+    if (is instanceof NativeScannerStream) {
+      DiagnosticsHelper.recordScanStderr(((NativeScannerStream) is).getErrorOutput());
+    }
     return createdNode;
   }
 

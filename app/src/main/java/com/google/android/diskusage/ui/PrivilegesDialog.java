@@ -24,6 +24,7 @@ import com.google.android.diskusage.R;
 import com.google.android.diskusage.databinding.DialogPrivilegesBinding;
 import com.google.android.diskusage.porter.PorterClient;
 import com.google.android.diskusage.utils.DeviceHelper;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 
 public class PrivilegesDialog {
 
@@ -116,6 +117,7 @@ public class PrivilegesDialog {
     });
 
     binding.btnPrivilegesClose.setOnClickListener(v -> dialog.dismiss());
+    binding.btnCopyDiagnostics.setOnClickListener(v -> DiagnosticsHelper.copyToClipboard(activity));
 
     // 1. All Files Access Action
     binding.btnActionAllFiles.setOnClickListener(v -> {

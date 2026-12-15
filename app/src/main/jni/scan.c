@@ -1,6 +1,9 @@
+#define _GNU_SOURCE
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <sched.h>
 #include <stdio.h>
 #include <unistd.h>
 #include <string.h>
@@ -100,8 +103,8 @@ struct Entity *make_entity_internal(
     struct stat *stbuf) {
   struct Entity *e = malloc(sizeof(struct Entity));
   e->name = strdup(getName(path));
-  e->sizeInBlocks = stbuf->st_blocks;
-  e->sizeInBytes = stbuf->st_size;
+  e->sizeInBlocks = stbuf->st_blocks < 0 ? 0 : (long long)stbuf->st_blocks;
+  e->sizeInBytes = stbuf->st_size < 0 ? 0 : (long long)stbuf->st_size;
   e->isdir = S_ISDIR(stbuf->st_mode);
   return e;
 }
@@ -290,6 +293,37 @@ void scan_tree(const char *path) {
   fflush(stdout);
 }
 
+static void enter_global_mount_ns(const char *path) {
+  uid_t ruid = getuid();
+  uid_t euid = geteuid();
+  if (euid != 0) {
+    fprintf(stderr, "diag: uid=%u euid=%u (non-root)\n", (unsigned)ruid, (unsigned)euid);
+    return;
+  }
+  /* Keep the caller's per-user mount namespace for /storage/* views (FUSE/sdcardfs),
+     but switch to PID 1's global mount namespace for /, /data, /system, etc. so
+     Android 11+ App Data Isolation does not hide /data/data/* apps behind a tmpfs. */
+  if (strcmp(path, "/storage") == 0 || strncmp(path, "/storage/", 9) == 0) {
+    fprintf(stderr, "diag: uid=%u euid=%u mnt_ns=inherited(storage)\n",
+            (unsigned)ruid, (unsigned)euid);
+    return;
+  }
+  int ns_fd = open("/proc/1/ns/mnt", O_RDONLY | O_CLOEXEC);
+  if (ns_fd < 0) {
+    fprintf(stderr, "diag: uid=%u euid=%u open(/proc/1/ns/mnt) errno=%d\n",
+            (unsigned)ruid, (unsigned)euid, errno);
+    return;
+  }
+  if (setns(ns_fd, CLONE_NEWNS) != 0) {
+    fprintf(stderr, "diag: uid=%u euid=%u setns(mnt) errno=%d\n",
+            (unsigned)ruid, (unsigned)euid, errno);
+  } else {
+    fprintf(stderr, "diag: uid=%u euid=%u mnt_ns=global\n",
+            (unsigned)ruid, (unsigned)euid);
+  }
+  close(ns_fd);
+}
+
 int main(int argc, char **argv) {
   if (argc < 2 || argv[1] == NULL) {
     fprintf(stderr, "Need directory argument\n");
@@ -306,6 +340,7 @@ int main(int argc, char **argv) {
     len--;
   }
   strncpy(global_scan_root, path, sizeof(global_scan_root) - 1);
+  enter_global_mount_ns(path);
   putchar(0);
   fflush(stdout);
   scan_tree(path);

@@ -174,4 +174,6 @@
     <string name="tip_storage_title">Зовнішні накопичувачі</string>
     <string name="tip_storage_desc">Підтримка очищення SD-карт і USB OTG з надійним захистом системних root-розділів.</string>
     <string name="button_got_it">Зрозуміло</string>
+    <string name="button_copy_diagnostics">Скопіювати діагностику</string>
+    <string name="diagnostics_copied">Діагностику скопійовано в буфер обміну</string>
 </resources>

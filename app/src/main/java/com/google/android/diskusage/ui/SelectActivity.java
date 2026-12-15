@@ -50,6 +50,7 @@ import com.google.android.diskusage.filesystem.mnt.RootMountPoint;
 import com.google.android.diskusage.porter.PorterClient;
 import com.google.android.diskusage.utils.AppIconCache;
 import com.google.android.diskusage.utils.DeviceHelper;
+import com.google.android.diskusage.utils.DiagnosticsHelper;
 import com.google.android.diskusage.utils.IOHelper;
 import com.google.android.diskusage.utils.Logger;
 import java.io.BufferedReader;
@@ -319,6 +320,7 @@ public class SelectActivity extends Activity {
     new AlertDialog.Builder(this)
         .setTitle(R.string.action_about)
         .setView(aboutBinding.getRoot())
+        .setNeutralButton(R.string.button_copy_diagnostics, (d, w) -> DiagnosticsHelper.copyToClipboard(this))
         .setPositiveButton(android.R.string.ok, null)
         .create()
         .show();

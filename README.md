@@ -33,7 +33,7 @@ DiskUsage is a high-performance Android storage visualizer. Unlike standard file
 - **Universal Root** — verified compatibility with modern root solutions (KernelSU, Magisk, etc.)
 - **Rootless scanning via Shizuku & Porter** — analysis of system partitions (`/`, `/data`, `/system`) without kernel modification:
   - Shizuku support
-  - [Porter](https://github.com/d4rken-org/porter) support (service by the author of SD Maid)
+  - [Porter](https://github.com/d4rken-org/porter) support (a Shizuku fork developed by the author of SD Maid)
 - **"Permissions & Access" control center** — a unified bottom sheet with indicators (🟢 / 🟡 / ⚪) for system permissions and privileges, check buttons, and helpful tips
 
 ### ✦ Improved

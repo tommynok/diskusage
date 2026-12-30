@@ -43,8 +43,8 @@ public class FileSystemPackage extends FileSystemEntry {
       String name, String pkg, long codeSize, long dataSize, long cacheSize, int flags) {
     super(null, name);
     this.pkg = pkg;
-    this.cacheSize = cacheSize;
-    this.dataSize = dataSize - cacheSize;
+    this.cacheSize = Math.max(cacheSize, 0);
+    this.dataSize = Math.max(dataSize - this.cacheSize, 0);
     this.flags = flags;
     if ((flags & ApplicationInfo.FLAG_SYSTEM) != 0
         && (flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) {

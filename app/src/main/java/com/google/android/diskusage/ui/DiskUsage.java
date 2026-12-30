@@ -1456,80 +1456,100 @@ public class DiskUsage extends LoadableActivity {
     }
   }
 
+  private static String canonicalPathOrNull(File dir) {
+    if (dir == null) return null;
+    try {
+      return dir.getCanonicalPath();
+    } catch (IOException ignored) {
+      return null;
+    }
+  }
+
+  private static List<String> canonicalPaths(File[] dirs) {
+    List<String> out = new ArrayList<>();
+    if (dirs == null) return out;
+    for (File dir : dirs) {
+      String p = canonicalPathOrNull(dir);
+      if (p != null) out.add(p);
+    }
+    return out;
+  }
+
   void moveAppData(@NonNull FileSystemEntry[] apps, FileSystemRoot media, long blockSize) {
-    String diskusage = "com.google.android.diskusage";
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String cacheDir = getCacheDir().getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, cacheDir, "Cache", FileSystemPackage.ChildType.CACHE, blockSize);
-      } catch (IOException ignored) {
+    final String selfPkg = getPackageName();
+    final String cacheTemplate = canonicalPathOrNull(getCacheDir());
+    final String codeCacheTemplate = canonicalPathOrNull(getCodeCacheDir());
+    final String extCacheTemplate = canonicalPathOrNull(getExternalCacheDir());
+    final String dataTemplate = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N)
+        ? canonicalPathOrNull(getDataDir()) : null;
+    final String filesTemplate = canonicalPathOrNull(getFilesDir());
+    final String extFilesTemplate = canonicalPathOrNull(getExternalFilesDir(null));
+    final List<String> extMediaTemplates = canonicalPaths(getExternalMediaDirs());
+    final List<String> obbTemplates = canonicalPaths(getObbDirs());
+
+    if (cacheTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, cacheTemplate.replace(selfPkg, app.pkg),
+            "Cache", FileSystemPackage.ChildType.CACHE, blockSize);
       }
     }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String dir = getCodeCacheDir().getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, dir, "CodeCache", FileSystemPackage.ChildType.CACHE, blockSize);
-      } catch (IOException ignored) {
+    if (codeCacheTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, codeCacheTemplate.replace(selfPkg, app.pkg),
+            "CodeCache", FileSystemPackage.ChildType.CACHE, blockSize);
       }
     }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String dir = getExternalCacheDir().getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, dir, "ExternalCache", FileSystemPackage.ChildType.CACHE, blockSize);
-      } catch (IOException ignored) {
+    if (extCacheTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, extCacheTemplate.replace(selfPkg, app.pkg),
+            "ExternalCache", FileSystemPackage.ChildType.CACHE, blockSize);
       }
     }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String dir = getDataDir().getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, dir, "Data", FileSystemPackage.ChildType.DATA, blockSize);
-      } catch (IOException ignored) {
+    if (dataTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, dataTemplate.replace(selfPkg, app.pkg),
+            "Data", FileSystemPackage.ChildType.DATA, blockSize);
       }
     }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String dir = getFilesDir().getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, dir, "InternalFiles", FileSystemPackage.ChildType.DATA, blockSize);
-      } catch (IOException ignored) {
+    if (filesTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, filesTemplate.replace(selfPkg, app.pkg),
+            "InternalFiles", FileSystemPackage.ChildType.DATA, blockSize);
+      }
+    }
+    if (extFilesTemplate != null) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        moveIntoPackage(app, media, extFilesTemplate.replace(selfPkg, app.pkg),
+            "Files", FileSystemPackage.ChildType.DATA, blockSize);
+      }
+    }
+    if (!extMediaTemplates.isEmpty()) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        for (String tmpl : extMediaTemplates) {
+          moveIntoPackage(app, media, tmpl.replace(selfPkg, app.pkg),
+              "MediaFiles", FileSystemPackage.ChildType.DATA, blockSize);
+        }
+      }
+    }
+    if (!obbTemplates.isEmpty()) {
+      for (FileSystemEntry a : apps) {
+        FileSystemPackage app = (FileSystemPackage) a;
+        for (String tmpl : obbTemplates) {
+          moveIntoPackage(app, media, tmpl.replace(selfPkg, app.pkg),
+              "Obb", FileSystemPackage.ChildType.CODE, blockSize);
+        }
       }
     }
 
     for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        String dir = getExternalFilesDir(null).getCanonicalPath().replaceAll(diskusage, app.pkg);
-        moveIntoPackage(app, media, dir, "Files", FileSystemPackage.ChildType.DATA, blockSize);
-      } catch (IOException ignored) {
-      }
-    }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        for (File mediaDir : getExternalMediaDirs()) {
-          String dir = mediaDir.getCanonicalPath().replaceAll(diskusage, app.pkg);
-          moveIntoPackage(app, media, dir, "MediaFiles", FileSystemPackage.ChildType.DATA, blockSize);
-        }
-      } catch (IOException ignored) {
-      }
-    }
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
-      try {
-        for (File mediaDir : getObbDirs()) {
-          String dir = mediaDir.getCanonicalPath().replaceAll(diskusage, app.pkg);
-          moveIntoPackage(app, media, dir, "Obb", FileSystemPackage.ChildType.CODE, blockSize);
-        }
-      } catch (IOException ignored) {
-      }
-    }
-
-    for (FileSystemEntry a : apps) {
-      FileSystemPackage app = (FileSystemPackage)  a;
+      FileSystemPackage app = (FileSystemPackage) a;
       app.applyFilter(blockSize);
     }
     Arrays.sort(apps, FileSystemEntry.COMPARE);

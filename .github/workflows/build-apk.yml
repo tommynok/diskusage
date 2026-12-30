@@ -96,6 +96,9 @@ jobs:
           if [ -s /tmp/apk_inspect/libscan.so ]; then
             file /tmp/apk_inspect/libscan.so || true
             readelf -h /tmp/apk_inspect/libscan.so | grep -E "Type:|Entry point" || true
+            echo "=== Checking 16 KB LOAD segment alignment ==="
+            readelf -lW /tmp/apk_inspect/libscan.so | grep "LOAD"
+            readelf -lW /tmp/apk_inspect/libscan.so | awk '/LOAD/ { if ($NF != "0x4000" && $NF != "0x10000") { print "ERROR: LOAD align is " $NF; exit 1 } }'
           fi
 
       - name: Upload Release APK
